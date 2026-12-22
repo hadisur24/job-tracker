@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Application Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .kpi { transition: transform .15s, box-shadow .15s; }
+  .kpi:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -8px rgba(30,41,59,.25); }
+  .modal-bg { background: rgba(15,23,42,.55); backdrop-filter: blur(2px); }
+  input[type=checkbox] { width: 1.1rem; height: 1.1rem; accent-color: #4f46e5; }
+  .fld { width:100%; border:1px solid #cbd5e1; border-radius:.5rem; padding:.5rem .7rem; font-size:.875rem; background:#fff; }
+  .fld:focus { outline:2px solid #818cf8; border-color:#818cf8; }
+  .lbl { display:block; font-size:.72rem; font-weight:600; color:#475569; margin-bottom:.2rem; text-transform:uppercase; letter-spacing:.03em; }
+  .sec { border:1px solid #e2e8f0; border-radius:.75rem; padding:1rem; background:#f8fafc; }
+  .sec h4 { font-weight:700; font-size:.85rem; color:#1e293b; margin-bottom:.7rem; }
+  .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+  .toast { animation: slide .25s ease-out; } @keyframes slide { from { transform: translateY(10px); opacity:0 } to { transform:none; opacity:1 } }
+  table th { white-space: nowrap; }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+<!-- ================= HEADER ================= -->
+<header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+    <div class="flex items-center gap-2">
+      <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white grid place-items-center font-bold">J</div>
+      <div>
+        <h1 class="font-bold leading-tight">Job Application Tracker</h1>
+        <div id="modeBadge" class="text-[11px] text-slate-500"></div>
+      </div>
+    </div>
+    <nav class="flex gap-1 ml-2 bg-slate-100 rounded-lg p-1">
+      <button id="tab-dash" onclick="showView('dash')" class="px-3 py-1.5 rounded-md text-sm font-medium">Dashboard</button>
+      <button id="tab-list" onclick="showView('list')" class="px-3 py-1.5 rounded-md text-sm font-medium">Applications</button>
+    </nav>
+    <div class="ml-auto flex items-center gap-2">
+      <button onclick="loadData(true)" title="Refresh" class="p-2 rounded-lg border border-slate-300 hover:bg-slate-50">
+        <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button onclick="exportCSV()" class="hidden sm:block px-3 py-2 text-sm rounded-lg border border-slate-300 hover:bg-slate-50">Export CSV</button>
+      <button onclick="openSettings()" title="Settings" class="p-2 rounded-lg border border-slate-300 hover:bg-slate-50">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <button onclick="openForm()" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">+ Add Application</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 py-6">
+
+  <!-- ================= DASHBOARD VIEW ================= -->
+  <section id="view-dash" class="space-y-6">
+
+    <div id="emptyBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-900 flex flex-wrap items-center gap-3">
+      <span>No applications yet. Add your first one, or load a few sample rows to see how the dashboard works.</span>
+      <button onclick="loadSample()" class="ml-auto px-3 py-1.5 rounded-lg bg-white border border-indigo-300 font-medium hover:bg-indigo-100">Load sample data</button>
+    </div>
+
+    <div>
+      <h2 class="text-xs font-bold tracking-wider text-slate-500 uppercase mb-2">Needs your action</h2>
+      <div id="kpiAction" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+    </div>
+
+    <div>
+      <h2 class="text-xs font-bold tracking-wider text-slate-500 uppercase mb-2">Progress &amp; results</h2>
+      <div id="kpiProgress" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <h3 class="font-semibold mb-3">Where are my applications?</h3>
+        <div class="h-64"><canvas id="chStage"></canvas></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 lg:col-span-2">
+        <h3 class="font-semibold mb-3">Selection funnel</h3>
+        <div class="h-64"><canvas id="chFunnel"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <h3 class="font-semibold mb-3">⏰ Apply before deadline</h3>
+        <div id="listDeadline" class="space-y-2"></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <h3 class="font-semibold mb-3">💳 Payment pending</h3>
+        <div id="listPayment" class="space-y-2"></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <h3 class="font-semibold mb-3">📅 Upcoming dates (30 days)</h3>
+        <div id="listUpcoming" class="space-y-2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LIST VIEW ================= -->
+  <section id="view-list" class="hidden">
+    <div class="bg-white rounded-xl border border-slate-200 p-3 mb-4 flex flex-wrap gap-2 items-center">
+      <input id="q" oninput="state.q=this.value;renderList()" class="fld max-w-xs" placeholder="Search organization, post, notes…">
+      <select id="stageFilter" onchange="state.filter=this.value;renderList()" class="fld max-w-[220px]"></select>
+      <select id="sortBy" onchange="state.sort=this.value;renderList()" class="fld max-w-[200px]">
+        <option value="deadline">Sort: Deadline (soonest)</option>
+        <option value="newest">Sort: Newest added</option>
+        <option value="org">Sort: Organization A–Z</option>
+        <option value="applyDate">Sort: Apply date</option>
+      </select>
+      <div id="countLbl" class="ml-auto text-sm text-slate-500"></div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+      <table class="w-full text-sm min-w-[980px]">
+        <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500">
+          <tr>
+            <th class="px-4 py-3">Organization / Post</th>
+            <th class="px-3 py-3">Deadline</th>
+            <th class="px-3 py-3">Applied</th>
+            <th class="px-3 py-3">Payment</th>
+            <th class="px-3 py-3">Exam</th>
+            <th class="px-3 py-3">Result</th>
+            <th class="px-3 py-3">Stage</th>
+            <th class="px-3 py-3">Next step</th>
+            <th class="px-3 py-3"></th>
+          </tr>
+        </thead>
+        <tbody id="tbody" class="divide-y divide-slate-100"></tbody>
+      </table>
+      <div id="noRows" class="hidden p-10 text-center text-slate-500 text-sm">No applications match.</div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= FORM MODAL ================= -->
+<div id="formModal" class="hidden fixed inset-0 z-40 modal-bg overflow-y-auto">
+  <div class="min-h-full flex items-start sm:items-center justify-center p-3">
+    <form id="appForm" onsubmit="submitForm(event)" class="bg-white rounded-2xl shadow-xl w-full max-w-3xl my-4">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center">
+        <h3 id="formTitle" class="font-bold text-lg">Add application</h3>
+        <button type="button" onclick="closeModal('formModal')" class="ml-auto text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <input type="hidden" data-f="id">
+
+        <div class="sec">
+          <h4>1 · Job details</h4>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div><label class="lbl">Organization name *</label><input data-f="organization" required class="fld" placeholder="e.g. Bangladesh Bank"></div>
+            <div><label class="lbl">Post name *</label><input data-f="post" required class="fld" placeholder="e.g. Assistant Director"></div>
+            <div><label class="lbl">Application link</label><input data-f="link" type="url" class="fld" placeholder="https://…"></div>
+            <div><label class="lbl">Deadline</label><input data-f="deadline" type="date" class="fld"></div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h4>2 · Application</h4>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="lbl">Application status</label>
+              <select data-f="applyStatus" id="f_applyStatus" class="fld">
+                <option>Not Applied</option><option>Applied</option><option>Skipped</option>
+              </select>
+            </div>
+            <div><label class="lbl">Apply date</label><input data-f="applyDate" type="date" class="fld"></div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h4>3 · Payment (fee)</h4>
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div>
+              <label class="lbl">Payment status</label>
+              <select data-f="paymentStatus" class="fld">
+                <option>Not Required</option><option>Pending</option><option>Paid</option>
+              </select>
+            </div>
+            <div><label class="lbl">Amount</label><input data-f="paymentAmount" type="number" min="0" class="fld" placeholder="0"></div>
+            <div><label class="lbl">Payment date</label><input data-f="paymentDate" type="date" class="fld"></div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h4>4 · Exam &amp; process</h4>
+          <div class="grid sm:grid-cols-2 gap-3 items-end">
+            <div><label class="lbl">Exam date</label><input data-f="examDate" type="date" class="fld"></div>
+            <div class="space-y-2 pb-1">
+              <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-f="examCompleted" id="f_examCompleted"> Exam completed</label>
+              <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" data-f="fullProcessDone" id="f_fullProcessDone"> ✅ Full process done</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec" id="secResult">
+          <h4>5 · Result</h4>
+          <p id="resultLock" class="text-xs text-amber-600 mb-2 hidden">Tick “Full process done” above to unlock the result.</p>
+          <div class="max-w-xs">
+            <label class="lbl">Result</label>
+            <select data-f="result" id="f_result" class="fld">
+              <option>Pending</option><option>Pass</option><option>Fail</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sec" id="secPass">
+          <h4>6 · After passing</h4>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div class="flex items-end gap-3">
+              <label class="flex items-center gap-2 text-sm pb-2 whitespace-nowrap"><input type="checkbox" data-f="writtenCall"> Written call</label>
+              <div class="flex-1"><label class="lbl">Written date</label><input data-f="writtenDate" type="date" class="fld"></div>
+            </div>
+            <div class="flex items-end gap-3">
+              <label class="flex items-center gap-2 text-sm pb-2 whitespace-nowrap"><input type="checkbox" data-f="vivaCall"> Viva call</label>
+              <div class="flex-1"><label class="lbl">Viva date</label><input data-f="vivaDate" type="date" class="fld"></div>
+            </div>
+            <div>
+              <label class="lbl">Final result</label>
+              <select data-f="finalStatus" class="fld">
+                <option>Pending</option><option>Selected</option><option>Not Selected</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h4>7 · Extra dates <span class="font-normal text-slate-500">(add anything you need)</span></h4>
+          <div id="customList" class="space-y-2"></div>
+          <button type="button" onclick="addCustomRow()" class="mt-2 text-sm text-indigo-600 font-medium hover:underline">+ Add another date</button>
+        </div>
+
+        <div>
+          <label class="lbl">Notes</label>
+          <textarea data-f="notes" rows="2" class="fld" placeholder="Anything to remember…"></textarea>
+        </div>
+      </div>
+
+      <div class="px-5 py-4 border-t border-slate-200 flex gap-2 justify-end sticky bottom-0 bg-white rounded-b-2xl">
+        <button type="button" onclick="closeModal('formModal')" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= SETTINGS MODAL ================= -->
+<div id="setModal" class="hidden fixed inset-0 z-40 modal-bg overflow-y-auto">
+  <div class="min-h-full flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center">
+        <h3 class="font-bold text-lg">Settings · Google Sheet connection</h3>
+        <button onclick="closeModal('setModal')" class="ml-auto text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div>
+          <label class="lbl">Apps Script Web App URL</label>
+          <input id="setUrl" class="fld" placeholder="https://script.google.com/macros/s/…/exec">
+        </div>
+        <div>
+          <label class="lbl">API key (only if you set API_KEY in code.gs)</label>
+          <input id="setKey" class="fld" placeholder="optional">
+        </div>
+        <p class="text-xs text-slate-500">Leave the URL empty to use <b>demo mode</b> (data saved only in this browser). Settings are stored in this browser only.
+          You can also hard-code the URL in <code>index.html</code> at <code>DEFAULT_SCRIPT_URL</code>.</p>
+        <div class="flex flex-wrap gap-2 pt-2">
+          <button onclick="testConn()" class="px-3 py-2 rounded-lg border border-slate-300 text-sm">Test connection</button>
+          <button onclick="importLocal()" class="px-3 py-2 rounded-lg border border-slate-300 text-sm">Upload demo data to Sheet</button>
+          <button onclick="saveSettings()" class="ml-auto px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Save</button>
+        </div>
+        <div id="testMsg" class="text-sm"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+<script>
+/* =====================================================================
+   CONFIG – paste your Apps Script Web App URL here (or use Settings icon)
+   ===================================================================== */
+const DEFAULT_SCRIPT_URL = '';
+const DEFAULT_API_KEY = '';
+
+/* ---------------- Settings / storage ---------------- */
+const CFG = {
+  url: localStorage.getItem('jt_url') || DEFAULT_SCRIPT_URL,
+  key: localStorage.getItem('jt_key') || DEFAULT_API_KEY
+};
+const LOCAL_KEY = 'jt_local_data';
+
+const state = { apps: [], q: '', filter: 'all', sort: 'deadline', view: 'dash', loading: false };
+let charts = {};
+let customRows = [];
+
+/* ---------------- Stages ---------------- */
+const STAGES = {
+  'Apply Pending':   { badge: 'bg-amber-100 text-amber-800',     color: '#f59e0b' },
+  'Missed Deadline': { badge: 'bg-red-100 text-red-700',         color: '#ef4444' },
+  'Skipped':         { badge: 'bg-slate-200 text-slate-600',     color: '#94a3b8' },
+  'Payment Pending': { badge: 'bg-orange-100 text-orange-800',   color: '#f97316' },
+  'Exam Pending':    { badge: 'bg-sky-100 text-sky-800',         color: '#0ea5e9' },
+  'Result Pending':  { badge: 'bg-indigo-100 text-indigo-800',   color: '#6366f1' },
+  'Failed':          { badge: 'bg-rose-100 text-rose-700',       color: '#f43f5e' },
+  'Awaiting Call':   { badge: 'bg-teal-100 text-teal-800',       color: '#14b8a6' },
+  'Written Call':    { badge: 'bg-cyan-100 text-cyan-800',       color: '#06b6d4' },
+  'Viva Call':       { badge: 'bg-violet-100 text-violet-800',   color: '#8b5cf6' },
+  'Selected':        { badge: 'bg-emerald-100 text-emerald-800', color: '#10b981' },
+  'Not Selected':    { badge: 'bg-zinc-200 text-zinc-700',       color: '#71717a' }
+};
+
+function getStage(a) {
+  if (a.finalStatus === 'Selected') return 'Selected';
+  if (a.finalStatus === 'Not Selected') return 'Not Selected';
+  if (a.applyStatus === 'Skipped') return 'Skipped';
+  if (a.applyStatus !== 'Applied') {
+    const d = daysLeft(a.deadline);
+    return (d !== null && d < 0) ? 'Missed Deadline' : 'Apply Pending';
+  }
+  if (a.paymentStatus === 'Pending') return 'Payment Pending';
+  if (!a.fullProcessDone) return 'Exam Pending';
+  if (a.result === 'Fail') return 'Failed';
+  if (a.result !== 'Pass') return 'Result Pending';
+  if (a.vivaCall) return 'Viva Call';
+  if (a.writtenCall) return 'Written Call';
+  return 'Awaiting Call';
+}
+
+/* ---------------- KPI definitions (also used as filters) ---------------- */
+const stageIs = s => a => getStage(a) === s;
+const KPIS = {
+  apply:    { label: 'Apply pending',     icon: '📝', tone: 'amber',   fn: stageIs('Apply Pending') },
+  soon:     { label: 'Deadline ≤ 7 days', icon: '⏰', tone: 'red',     fn: a => getStage(a) === 'Apply Pending' && daysLeft(a.deadline) !== null && daysLeft(a.deadline) <= 7 },
+  missed:   { label: 'Missed deadline',   icon: '⚠️', tone: 'rose',    fn: stageIs('Missed Deadline') },
+  payment:  { label: 'Payment pending',   icon: '💳', tone: 'orange',  fn: stageIs('Payment Pending') },
+  exam:     { label: 'Exam / process pending', icon: '🧪', tone: 'sky', fn: stageIs('Exam Pending') },
+  result:   { label: 'Result pending',    icon: '⏳', tone: 'indigo',  fn: stageIs('Result Pending') },
+  applied:  { label: 'Total applied',     icon: '📨', tone: 'slate',   fn: a => a.applyStatus === 'Applied' },
+  passed:   { label: 'Passed (total)',    icon: '✅', tone: 'teal',    fn: a => a.fullProcessDone && a.result === 'Pass' },
+  failed:   { label: 'Failed',            icon: '❌', tone: 'rose',    fn: stageIs('Failed') },
+  waiting:  { label: 'Awaiting call',     icon: '📞', tone: 'teal',    fn: stageIs('Awaiting Call') },
+  written:  { label: 'Written call',      icon: '✍️', tone: 'cyan',    fn: stageIs('Written Call') },
+  viva:     { label: 'Viva call',         icon: '🎤', tone: 'violet',  fn: stageIs('Viva Call') },
+  selected: { label: 'Selected',          icon: '🏆', tone: 'emerald', fn: stageIs('Selected') },
+  notsel:   { label: 'Not selected',      icon: '🚫', tone: 'zinc',    fn: stageIs('Not Selected') }
+};
+const TONES = {
+  amber:'bg-amber-50 border-amber-200 text-amber-800', red:'bg-red-50 border-red-200 text-red-700',
+  rose:'bg-rose-50 border-rose-200 text-rose-700', orange:'bg-orange-50 border-orange-200 text-orange-800',
+  sky:'bg-sky-50 border-sky-200 text-sky-800', indigo:'bg-indigo-50 border-indigo-200 text-indigo-800',
+  slate:'bg-white border-slate-200 text-slate-700', teal:'bg-teal-50 border-teal-200 text-teal-800',
+  cyan:'bg-cyan-50 border-cyan-200 text-cyan-800', violet:'bg-violet-50 border-violet-200 text-violet-800',
+  emerald:'bg-emerald-50 border-emerald-200 text-emerald-800', zinc:'bg-zinc-100 border-zinc-200 text-zinc-700'
+};
+const ACTION_KPIS = ['apply','soon','missed','payment','exam','result'];
+const PROGRESS_KPIS = ['waiting','written','viva','selected','passed','failed'];
+
+/* ---------------- Date helpers ---------------- */
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function daysLeft(s) {
+  if (!s) return null;
+  const t = new Date(todayStr() + 'T00:00:00');
+  const d = new Date(s + 'T00:00:00');
+  if (isNaN(d)) return null;
+  return Math.round((d - t) / 86400000);
+}
+function fmtDate(s) {
+  if (!s) return '—';
+  const d = new Date(s + 'T00:00:00');
+  if (isNaN(d)) return s;
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+function dueBadge(s, active = true) {
+  const d = daysLeft(s);
+  if (d === null) return '';
+  let cls = 'text-slate-500', txt = d + 'd left';
+  if (d < 0) { txt = Math.abs(d) + 'd overdue'; cls = active ? 'text-red-600 font-semibold' : 'text-slate-400'; }
+  else if (d === 0) { txt = 'Today!'; cls = 'text-red-600 font-semibold'; }
+  else if (d <= 3) cls = 'text-red-600 font-semibold';
+  else if (d <= 7) cls = 'text-amber-600 font-semibold';
+  return `<span class="text-xs ${cls}">${txt}</span>`;
+}
+
+/* ---------------- Utils ---------------- */
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function uid() { return 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function toast(msg, type = 'ok') {
+  const el = document.createElement('div');
+  el.className = 'toast px-4 py-2 rounded-lg text-sm shadow-lg text-white ' + (type === 'err' ? 'bg-red-600' : 'bg-slate-800');
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+function money(n) { n = Number(n); return n ? n.toLocaleString() : ''; }
+
+/* ---------------- API layer ---------------- */
+const API = {
+  get remote() { return !!CFG.url; },
+  async list() {
+    if (!this.remote) return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
+    const u = CFG.url + (CFG.url.includes('?') ? '&' : '?') + 'action=list&key=' + encodeURIComponent(CFG.key);
+    const r = await fetch(u);
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Server error');
+    return j.data;
+  },
+  async post(payload) {
+    payload.key = CFG.key;
+    const r = await fetch(CFG.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Server error');
+    return j;
+  },
+  async save(rec) {
+    if (!this.remote) return localStorage.setItem(LOCAL_KEY, JSON.stringify(state.apps));
+    return this.post({ action: 'save', data: rec });
+  },
+  async remove(id) {
+    if (!this.remote) return localStorage.setItem(LOCAL_KEY, JSON.stringify(state.apps));
+    return this.post({ action: 'delete', id });
+  }
+};
+
+/* ---------------- Data load / save ---------------- */
+function normalize(a) {
+  const b = Object.assign({
+    id: '', organization: '', post: '', link: '', deadline: '', applyStatus: 'Not Applied', applyDate: '',
+    paymentStatus: 'Not Required', paymentAmount: '', paymentDate: '', examDate: '', examCompleted: false,
+    fullProcessDone: false, result: 'Pending', writtenCall: false, writtenDate: '', vivaCall: false, vivaDate: '',
+    finalStatus: 'Pending', notes: '', customDates: [], createdAt: '', updatedAt: ''
+  }, a);
+  ['examCompleted','fullProcessDone','writtenCall','vivaCall'].forEach(k => b[k] = (b[k] === true || String(b[k]).toUpperCase() === 'TRUE'));
+  if (!Array.isArray(b.customDates)) { try { b.customDates = JSON.parse(b.customDates || '[]'); } catch (e) { b.customDates = []; } }
+  if (!b.result) b.result = 'Pending';
+  if (!b.finalStatus) b.finalStatus = 'Pending';
+  return b;
+}
+
+async function loadData(manual) {
+  setLoading(true);
+  try {
+    const data = await API.list();
+    state.apps = data.map(normalize);
+    if (manual) toast('Data refreshed');
+  } catch (e) {
+    toast('Could not load: ' + e.message, 'err');
+  }
+  setLoading(false);
+  renderAll();
+}
+function setLoading(v) {
+  state.loading = v;
+  document.getElementById('refreshIcon').classList.toggle('spin', v);
+}
+function updateModeBadge() {
+  document.getElementById('modeBadge').innerHTML = API.remote
+    ? '<span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1"></span>Connected to Google Sheet'
+    : '<span class="inline-block w-2 h-2 rounded-full bg-amber-500 mr-1"></span>Demo mode · saved in this browser only (open Settings to connect)';
+}
+
+async function persist(rec) {
+  rec.updatedAt = new Date().toISOString();
+  const i = state.apps.findIndex(x => x.id === rec.id);
+  if (i > -1) state.apps[i] = rec; else state.apps.push(rec);
+  renderAll();
+  try { await API.save(rec); toast('Saved'); }
+  catch (e) { toast('Save failed: ' + e.message, 'err'); }
+}
+
+async function removeApp(id) {
+  const a = state.apps.find(x => x.id === id);
+  if (!a || !confirm(`Delete "${a.post}" at ${a.organization}?`)) return;
+  state.apps = state.apps.filter(x => x.id !== id);
+  renderAll();
+  try { await API.remove(id); toast('Deleted'); }
+  catch (e) { toast('Delete failed: ' + e.message, 'err'); }
+}
+
+/* ---------------- Quick actions ---------------- */
+function quick(id, act) {
+  const a = state.apps.find(x => x.id === id);
+  if (!a) return;
+  const t = todayStr();
+  const r = { ...a };
+  switch (act) {
+    case 'applied':  r.applyStatus = 'Applied'; r.applyDate = r.applyDate || t; break;
+    case 'paid':     r.paymentStatus = 'Paid'; r.paymentDate = r.paymentDate || t; break;
+    case 'examDone': r.examCompleted = true; r.fullProcessDone = true; break;
+    case 'pass':     r.result = 'Pass'; break;
+    case 'fail':     r.result = 'Fail'; break;
+    case 'written':  r.writtenCall = true; r.writtenDate = r.writtenDate || t; break;
+    case 'viva':     r.vivaCall = true; r.vivaDate = r.vivaDate || t; break;
+    case 'selected': r.finalStatus = 'Selected'; break;
+    case 'notsel':   r.finalStatus = 'Not Selected'; break;
+  }
+  persist(r);
+}
+function nextButtons(a) {
+  const b = (act, label, cls) => `<button onclick="quick('${a.id}','${act}')" class="px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap ${cls}">${label}</button>`;
+  const pri = 'bg-indigo-600 text-white hover:bg-indigo-700';
+  const grn = 'bg-emerald-600 text-white hover:bg-emerald-700';
+  const red = 'bg-slate-200 text-slate-700 hover:bg-slate-300';
+  switch (getStage(a)) {
+    case 'Apply Pending': return b('applied', 'Mark applied', pri);
+    case 'Payment Pending': return b('paid', 'Mark paid', pri);
+    case 'Exam Pending': return b('examDone', 'Exam done ✔', pri);
+    case 'Result Pending': return b('pass', 'Pass', grn) + ' ' + b('fail', 'Fail', red);
+    case 'Awaiting Call': return b('written', 'Written call', pri) + ' ' + b('viva', 'Viva call', pri);
+    case 'Written Call': return b('viva', 'Viva call', pri) + ' ' + b('selected', 'Selected', grn) + ' ' + b('notsel', 'Not sel.', red);
+    case 'Viva Call': return b('selected', 'Selected', grn) + ' ' + b('notsel', 'Not selected', red);
+    default: return '<span class="text-slate-400 text-xs">—</span>';
+  }
+}
+
+/* ---------------- Views ---------------- */
+function showView(v) {
+  state.view = v;
+  document.getElementById('view-dash').classList.toggle('hidden', v !== 'dash');
+  document.getElementById('view-list').classList.toggle('hidden', v !== 'list');
+  ['dash', 'list'].forEach(t => {
+    document.getElementById('tab-' + t).className = 'px-3 py-1.5 rounded-md text-sm font-medium ' +
+      (t === v ? 'bg-white shadow text-indigo-700' : 'text-slate-600 hover:text-slate-900');
+  });
+  renderAll();
+}
+function goFilter(key) {
+  state.filter = key;
+  document.getElementById('stageFilter').value = key;
+  showView('list');
+}
+function renderAll() {
+  updateModeBadge();
+  renderFilterOptions();
+  if (state.view === 'dash') renderDash(); else renderList();
+}
+
+function renderFilterOptions() {
+  const sel = document.getElementById('stageFilter');
+  if (sel.options.length) return;
+  sel.innerHTML = '<option value="all">All applications</option>' +
+    Object.entries(KPIS).map(([k, v]) => `<option value="${k}">${v.icon} ${v.label}</option>`).join('');
+  sel.value = state.filter;
+}
+
+/* ---------------- Dashboard ---------------- */
+function kpiCard(key) {
+  const k = KPIS[key];
+  const n = state.apps.filter(k.fn).length;
+  return `<button onclick="goFilter('${key}')" class="kpi text-left border rounded-xl p-3 ${TONES[k.tone]}">
+    <div class="text-xl">${k.icon}</div>
+    <div class="text-3xl font-extrabold leading-none mt-1">${n}</div>
+    <div class="text-xs font-medium mt-1 opacity-80">${k.label}</div>
+  </button>`;
+}
+
+function itemRow(a, right) {
+  return `<div class="flex items-start gap-2 p-2 rounded-lg hover:bg-slate-50 cursor-pointer" onclick="openForm('${a.id}')">
+    <div class="min-w-0 flex-1">
+      <div class="text-sm font-medium truncate">${esc(a.post)}</div>
+      <div class="text-xs text-slate-500 truncate">${esc(a.organization)}</div>
+    </div>
+    <div class="text-right shrink-0">${right}</div>
+  </div>`;
+}
+const emptyMsg = t => `<div class="text-sm text-slate-400 py-6 text-center">${t}</div>`;
+
+function renderDash() {
+  document.getElementById('emptyBanner').classList.toggle('hidden', state.apps.length > 0);
+  document.getElementById('kpiAction').innerHTML = ACTION_KPIS.map(kpiCard).join('');
+  document.getElementById('kpiProgress').innerHTML = PROGRESS_KPIS.map(kpiCard).join('');
+
+  // deadline list
+  const dl = state.apps.filter(a => getStage(a) === 'Apply Pending')
+    .sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999')).slice(0, 8);
+  document.getElementById('listDeadline').innerHTML = dl.length
+    ? dl.map(a => itemRow(a, `<div class="text-xs">${fmtDate(a.deadline)}</div>${dueBadge(a.deadline) || '<span class="text-xs text-slate-400">No deadline</span>'}`)).join('')
+    : emptyMsg('Nothing waiting to be applied 🎉');
+
+  // payment list
+  const pl = state.apps.filter(a => getStage(a) === 'Payment Pending').slice(0, 8);
+  document.getElementById('listPayment').innerHTML = pl.length
+    ? pl.map(a => itemRow(a, `<div class="text-sm font-semibold text-orange-700">${a.paymentAmount ? money(a.paymentAmount) : ''}</div><div class="text-xs text-slate-500">Applied ${fmtDate(a.applyDate)}</div>`)).join('')
+    : emptyMsg('No pending payments');
+
+  // upcoming dates
+  const ev = [];
+  state.apps.forEach(a => {
+    const st = getStage(a);
+    if (['Selected', 'Not Selected', 'Skipped', 'Failed', 'Missed Deadline'].includes(st)) return;
+    if (st === 'Apply Pending' && a.deadline) ev.push({ a, label: 'Deadline', date: a.deadline });
+    if (a.examDate && !a.examCompleted) ev.push({ a, label: 'Exam', date: a.examDate });
+    if (a.writtenDate && st !== 'Viva Call') ev.push({ a, label: 'Written', date: a.writtenDate });
+    if (a.vivaDate) ev.push({ a, label: 'Viva', date: a.vivaDate });
+    (a.customDates || []).forEach(c => c.date && ev.push({ a, label: c.label || 'Date', date: c.date }));
+  });
+  const up = ev.filter(e => { const d = daysLeft(e.date); return d !== null && d >= 0 && d <= 30; })
+    .sort((x, y) => x.date.localeCompare(y.date)).slice(0, 10);
+  document.getElementById('listUpcoming').innerHTML = up.length
+    ? up.map(e => `<div class="flex items-start gap-2 p-2 rounded-lg hover:bg-slate-50 cursor-pointer" onclick="openForm('${e.a.id}')">
+        <div class="shrink-0 w-14 text-center rounded-md bg-indigo-50 text-indigo-700 py-1">
+          <div class="text-[10px] uppercase">${new Date(e.date + 'T00:00:00').toLocaleDateString('en-GB', { month: 'short' })}</div>
+          <div class="text-base font-bold leading-none">${new Date(e.date + 'T00:00:00').getDate()}</div>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-medium truncate">${esc(e.label)} · ${esc(e.a.post)}</div>
+          <div class="text-xs text-slate-500 truncate">${esc(e.a.organization)}</div>
+        </div>
+        <div class="shrink-0">${dueBadge(e.date)}</div>
+      </div>`).join('')
+    : emptyMsg('No dates in the next 30 days');
+
+  renderCharts();
+}
+
+function renderCharts() {
+  if (typeof Chart === 'undefined') return;
+  Object.values(charts).forEach(c => c.destroy());
+
+  // stage doughnut
+  const counts = {};
+  state.apps.forEach(a => { const s = getStage(a); counts[s] = (counts[s] || 0) + 1; });
+  const labels = Object.keys(STAGES).filter(s => counts[s]);
+  charts.stage = new Chart(document.getElementById('chStage'), {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data: labels.map(l => counts[l]), backgroundColor: labels.map(l => STAGES[l].color), borderWidth: 2, borderColor: '#fff' }] },
+    options: { maintainAspectRatio: false, cutout: '58%', plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } } } }
+  });
+
+  // funnel
+  const A = state.apps;
+  const applied = A.filter(a => a.applyStatus === 'Applied');
+  const steps = [
+    ['Total posts', A.length],
+    ['Applied', applied.length],
+    ['Payment done / not needed', applied.filter(a => a.paymentStatus !== 'Pending').length],
+    ['Exam / process done', applied.filter(a => a.fullProcessDone).length],
+    ['Passed', applied.filter(a => a.fullProcessDone && a.result === 'Pass').length],
+    ['Written / Viva call', applied.filter(a => a.result === 'Pass' && (a.writtenCall || a.vivaCall)).length],
+    ['Selected', A.filter(a => a.finalStatus === 'Selected').length]
+  ];
+  charts.funnel = new Chart(document.getElementById('chFunnel'), {
+    type: 'bar',
+    data: { labels: steps.map(s => s[0]), datasets: [{ data: steps.map(s => s[1]), borderRadius: 6,
+      backgroundColor: ['#94a3b8', '#6366f1', '#0ea5e9', '#14b8a6', '#06b6d4', '#8b5cf6', '#10b981'] }] },
+    options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } }, y: { grid: { display: false } } } }
+  });
+}
+
+/* ---------------- List ---------------- */
+function filteredApps() {
+  let list = state.apps.slice();
+  if (state.filter !== 'all' && KPIS[state.filter]) list = list.filter(KPIS[state.filter].fn);
+  const q = state.q.trim().toLowerCase();
+  if (q) list = list.filter(a => (a.organization + ' ' + a.post + ' ' + a.notes).toLowerCase().includes(q));
+  const cmp = {
+    deadline: (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'),
+    newest: (a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''),
+    org: (a, b) => a.organization.localeCompare(b.organization),
+    applyDate: (a, b) => (b.applyDate || '').localeCompare(a.applyDate || '')
+  }[state.sort];
+  return list.sort(cmp);
+}
+
+function renderList() {
+  const list = filteredApps();
+  document.getElementById('countLbl').textContent = list.length + ' of ' + state.apps.length + ' shown';
+  document.getElementById('noRows').classList.toggle('hidden', list.length > 0);
+  document.getElementById('tbody').innerHTML = list.map(a => {
+    const st = getStage(a);
+    const active = st === 'Apply Pending';
+    const payCls = a.paymentStatus === 'Pending' ? 'text-orange-700 font-semibold' : a.paymentStatus === 'Paid' ? 'text-emerald-700' : 'text-slate-400';
+    const examTxt = a.fullProcessDone ? '<span class="text-emerald-700">Done ✔</span>' :
+      (a.examDate ? fmtDate(a.examDate) : '<span class="text-slate-400">—</span>');
+    const resCls = a.result === 'Pass' ? 'text-emerald-700 font-semibold' : a.result === 'Fail' ? 'text-rose-600 font-semibold' : 'text-slate-400';
+    return `<tr class="hover:bg-slate-50 align-top">
+      <td class="px-4 py-3 max-w-[260px]">
+        <div class="font-semibold truncate">${esc(a.post)}</div>
+        <div class="text-xs text-slate-500 truncate">${esc(a.organization)}</div>
+        ${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener" class="text-xs text-indigo-600 hover:underline">Open link ↗</a>` : ''}
+      </td>
+      <td class="px-3 py-3 whitespace-nowrap">${fmtDate(a.deadline)}<div>${dueBadge(a.deadline, active)}</div></td>
+      <td class="px-3 py-3 whitespace-nowrap">${a.applyStatus === 'Applied' ? fmtDate(a.applyDate) : `<span class="text-slate-400">${esc(a.applyStatus)}</span>`}</td>
+      <td class="px-3 py-3 whitespace-nowrap ${payCls}">${esc(a.paymentStatus)}${a.paymentAmount ? `<div class="text-xs font-normal">${money(a.paymentAmount)}</div>` : ''}</td>
+      <td class="px-3 py-3 whitespace-nowrap">${examTxt}</td>
+      <td class="px-3 py-3 whitespace-nowrap ${resCls}">${a.fullProcessDone ? esc(a.result) : '—'}</td>
+      <td class="px-3 py-3"><span class="px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${STAGES[st].badge}">${st}</span></td>
+      <td class="px-3 py-3"><div class="flex flex-wrap gap-1 max-w-[230px]">${nextButtons(a)}</div></td>
+      <td class="px-3 py-3 whitespace-nowrap text-right">
+        <button onclick="openForm('${a.id}')" class="p-1.5 rounded hover:bg-slate-200" title="Edit">✏️</button>
+        <button onclick="removeApp('${a.id}')" class="p-1.5 rounded hover:bg-red-100" title="Delete">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/* ---------------- Form ---------------- */
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.body.classList.add('overflow-hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.body.classList.remove('overflow-hidden'); }
+
+function fields() { return [...document.querySelectorAll('#appForm [data-f]')]; }
+
+function openForm(id) {
+  const a = normalize(id ? state.apps.find(x => x.id === id) : {});
+  document.getElementById('formTitle').textContent = id ? 'Edit application' : 'Add application';
+  fields().forEach(el => {
+    const v = a[el.dataset.f];
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+  });
+  customRows = (a.customDates || []).map(c => ({ ...c }));
+  renderCustom();
+  syncFormUI();
+  openModal('formModal');
+}
+
+function syncFormUI() {
+  const full = document.getElementById('f_fullProcessDone').checked;
+  const res = document.getElementById('f_result');
+  res.disabled = !full;
+  document.getElementById('resultLock').classList.toggle('hidden', full);
+  document.getElementById('secResult').classList.toggle('opacity-60', !full);
+  document.getElementById('secPass').classList.toggle('hidden', !(full && res.value === 'Pass'));
+}
+document.getElementById('f_fullProcessDone').addEventListener('change', syncFormUI);
+document.getElementById('f_result').addEventListener('change', syncFormUI);
+document.getElementById('f_examCompleted').addEventListener('change', e => {
+  if (e.target.checked) document.getElementById('f_fullProcessDone').checked = true;
+  syncFormUI();
+});
+document.getElementById('f_applyStatus').addEventListener('change', e => {
+  if (e.target.value === 'Applied') {
+    const d = document.querySelector('#appForm [data-f="applyDate"]');
+    if (!d.value) d.value = todayStr();
+  }
+});
+
+function renderCustom() {
+  document.getElementById('customList').innerHTML = customRows.map((c, i) => `
+    <div class="flex gap-2 items-center">
+      <input class="fld" placeholder="Label (e.g. Admit card, Document check)" value="${esc(c.label)}" oninput="customRows[${i}].label=this.value">
+      <input type="date" class="fld max-w-[170px]" value="${esc(c.date)}" oninput="customRows[${i}].date=this.value">
+      <button type="button" onclick="customRows.splice(${i},1);renderCustom()" class="text-red-500 text-xl px-2">&times;</button>
+    </div>`).join('') || '<div class="text-xs text-slate-400">No extra dates.</div>';
+}
+function addCustomRow() { customRows.push({ label: '', date: '' }); renderCustom(); }
+
+function submitForm(e) {
+  e.preventDefault();
+  const rec = {};
+  fields().forEach(el => rec[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value.trim());
+  const old = state.apps.find(x => x.id === rec.id);
+  rec.id = rec.id || uid();
+  rec.createdAt = old ? old.createdAt : new Date().toISOString();
+  rec.customDates = customRows.filter(c => c.label || c.date);
+  if (!rec.fullProcessDone) { rec.result = 'Pending'; }
+  persist(normalize(rec));
+  closeModal('formModal');
+}
+
+/* ---------------- Settings ---------------- */
+function openSettings() {
+  document.getElementById('setUrl').value = CFG.url;
+  document.getElementById('setKey').value = CFG.key;
+  document.getElementById('testMsg').textContent = '';
+  openModal('setModal');
+}
+function saveSettings() {
+  CFG.url = document.getElementById('setUrl').value.trim();
+  CFG.key = document.getElementById('setKey').value.trim();
+  localStorage.setItem('jt_url', CFG.url);
+  localStorage.setItem('jt_key', CFG.key);
+  closeModal('setModal');
+  toast('Settings saved');
+  loadData();
+}
+async function testConn() {
+  const m = document.getElementById('testMsg');
+  const url = document.getElementById('setUrl').value.trim();
+  if (!url) { m.className = 'text-sm text-amber-600'; m.textContent = 'No URL – demo mode will be used.'; return; }
+  m.className = 'text-sm text-slate-500'; m.textContent = 'Testing…';
+  try {
+    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=ping&key=' + encodeURIComponent(document.getElementById('setKey').value.trim()));
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    m.className = 'text-sm text-emerald-600'; m.textContent = '✔ Connected successfully.';
+  } catch (err) {
+    m.className = 'text-sm text-red-600';
+    m.textContent = '✖ Failed: ' + err.message + ' (check deployment access = Anyone, and use the /exec URL)';
+  }
+}
+async function importLocal() {
+  const local = JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
+  const url = document.getElementById('setUrl').value.trim();
+  if (!url) return toast('Enter the Web App URL first', 'err');
+  if (!local.length) return toast('No demo data in this browser', 'err');
+  CFG.url = url; CFG.key = document.getElementById('setKey').value.trim();
+  try { await API.post({ action: 'bulk', data: local }); toast('Uploaded ' + local.length + ' rows'); }
+  catch (e) { toast('Upload failed: ' + e.message, 'err'); }
+}
+
+/* ---------------- Export / sample ---------------- */
+function exportCSV() {
+  const cols = ['organization','post','link','deadline','applyStatus','applyDate','paymentStatus','paymentAmount','paymentDate','examDate','examCompleted','fullProcessDone','result','writtenCall','writtenDate','vivaCall','vivaDate','finalStatus','notes'];
+  const rows = [['stage', ...cols, 'customDates']].concat(state.apps.map(a =>
+    [getStage(a), ...cols.map(c => a[c]), (a.customDates || []).map(d => d.label + ': ' + d.date).join(' | ')]));
+  const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'job-applications-' + todayStr() + '.csv';
+  a.click();
+}
+
+function addDays(n) {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+async function loadSample() {
+  const S = [
+    { organization: 'Bangladesh Bank', post: 'Assistant Director', deadline: addDays(3) },
+    { organization: 'Sonali Bank', post: 'Senior Officer', deadline: addDays(12) },
+    { organization: 'BCS Commission', post: 'Cadre Officer', deadline: addDays(-4) },
+    { organization: 'Grameenphone', post: 'Data Analyst', applyStatus: 'Applied', applyDate: addDays(-5), paymentStatus: 'Pending', paymentAmount: 500, deadline: addDays(2) },
+    { organization: 'BRAC', post: 'Program Officer', applyStatus: 'Applied', applyDate: addDays(-10), paymentStatus: 'Paid', examDate: addDays(6), deadline: addDays(-6) },
+    { organization: 'Janata Bank', post: 'Officer (Cash)', applyStatus: 'Applied', applyDate: addDays(-30), paymentStatus: 'Paid', examCompleted: true, fullProcessDone: true, deadline: addDays(-25) },
+    { organization: 'Rupali Bank', post: 'Trainee Officer', applyStatus: 'Applied', applyDate: addDays(-40), paymentStatus: 'Paid', examCompleted: true, fullProcessDone: true, result: 'Pass', deadline: addDays(-35) },
+    { organization: 'Agrani Bank', post: 'Officer IT', applyStatus: 'Applied', applyDate: addDays(-50), paymentStatus: 'Paid', examCompleted: true, fullProcessDone: true, result: 'Pass', writtenCall: true, writtenDate: addDays(8), deadline: addDays(-45) },
+    { organization: 'Padma Bank', post: 'Credit Analyst', applyStatus: 'Applied', applyDate: addDays(-60), paymentStatus: 'Paid', examCompleted: true, fullProcessDone: true, result: 'Pass', writtenCall: true, vivaCall: true, vivaDate: addDays(4), deadline: addDays(-55) },
+    { organization: 'Square Group', post: 'Executive', applyStatus: 'Applied', applyDate: addDays(-90), paymentStatus: 'Not Required', examCompleted: true, fullProcessDone: true, result: 'Pass', writtenCall: true, vivaCall: true, finalStatus: 'Selected', deadline: addDays(-80) },
+    { organization: 'City Bank', post: 'Management Trainee', applyStatus: 'Applied', applyDate: addDays(-70), paymentStatus: 'Paid', examCompleted: true, fullProcessDone: true, result: 'Fail', deadline: addDays(-65) }
+  ].map(s => normalize({ id: uid(), createdAt: new Date().toISOString(), ...s }));
+  for (const s of S) { await persist(s); }
+}
+
+/* ---------------- Init ---------------- */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal('formModal'); closeModal('setModal'); }
+});
+showView('dash');
+loadData();
+</script>
+</body>
+</html>
